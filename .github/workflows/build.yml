@@ -1,0 +1,49 @@
+name: Build Waqti APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build_apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project files
+        run: unzip -o waqti_khaled_flutter_app_ready.zip
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Prepare Android project
+        run: |
+          mkdir -p _backup_src
+          cp -r lib _backup_src/lib
+          cp pubspec.yaml _backup_src/pubspec.yaml
+          flutter create --platforms=android --org com.khaled.waqti --project-name waqti_app .
+          rm -rf lib
+          cp -r _backup_src/lib lib
+          cp _backup_src/pubspec.yaml pubspec.yaml
+          rm -rf _backup_src
+          python3 scripts/patch_android.py
+
+      - name: Build Release APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Waqti-Khaled-Alhudhaifi.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Waqti-Khaled-Alhudhaifi-APK
+          path: build/app/outputs/flutter-apk/Waqti-Khaled-Alhudhaifi.apk
+          retention-days: 90
